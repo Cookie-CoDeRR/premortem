@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0B0D">
+<title>Premortem — what happened the last N times</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark"></span>
+      <span class="wordmark">Premortem</span>
+    </div>
+    <p class="tagline">Historical replay of a trade you already have in mind. Not advice.</p>
+  </header>
+
+  <main>
+    <!-- ============ 1. DESCRIBE ============ -->
+    <section id="view-trade" class="view">
+      <h1>Describe the trade.</h1>
+      <p class="lede">You already have the trade. Premortem takes the exact structure and shows what happened the last times it was entered — nothing else.</p>
+
+      <div class="card">
+        <div class="field">
+          <label>Index</label>
+          <div class="locked">NIFTY <span>index options only</span></div>
+        </div>
+
+        <div class="field">
+          <label>Expiry</label>
+          <div class="locked">Weekly <span>held to cash settlement</span></div>
+        </div>
+
+        <div class="field">
+          <label>Entry</label>
+          <div class="seg" id="seg-sb" role="group" aria-label="sessions before expiry">
+            <button data-sb="1">1 session before</button>
+            <button data-sb="2" class="on">2 sessions</button>
+            <button data-sb="3">3 sessions</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardhead">
+          <span>Legs</span>
+          <span class="hint">strike as distance from ATM</span>
+        </div>
+
+        <div class="leg" data-leg="0">
+          <div class="seg side">
+            <button data-side="sell" class="on">Sell</button>
+            <button data-side="buy">Buy</button>
+          </div>
+          <div class="seg typ">
+            <button data-type="CE" class="on">CE</button>
+            <button data-type="PE">PE</button>
+          </div>
+          <select class="off" aria-label="strike offset">
+            <option value="-200">ATM −200</option>
+            <option value="-100">ATM −100</option>
+            <option value="0" selected>ATM</option>
+            <option value="100">ATM +100</option>
+            <option value="200">ATM +200</option>
+          </select>
+        </div>
+
+        <div class="leg" data-leg="1">
+          <div class="seg side">
+            <button data-side="sell" class="on">Sell</button>
+            <button data-side="buy">Buy</button>
+          </div>
+          <div class="seg typ">
+            <button data-type="CE">CE</button>
+            <button data-type="PE" class="on">PE</button>
+          </div>
+          <select class="off" aria-label="strike offset">
+            <option value="-200">ATM −200</option>
+            <option value="-100">ATM −100</option>
+            <option value="0" selected>ATM</option>
+            <option value="100">ATM +100</option>
+            <option value="200">ATM +200</option>
+          </select>
+        </div>
+
+        <div class="legfoot">
+          <button class="ghost" id="toggle-leg">Drop the second leg</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field row">
+          <label>Lots</label>
+          <div class="stepper">
+            <button id="lots-down">−</button>
+            <span id="lots-val">1</span>
+            <button id="lots-up">+</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="primary" id="run">Show the record</button>
+      <p class="fineprint">Sizes are in index points, gross of everything except a flat 1.3-point charge per expiry. See <b>Limits</b> for what is modelled and what is not.</p>
+    </section>
+
+    <!-- ============ 2. RECORD ============ -->
+    <section id="view-record" class="view hidden">
+      <button class="back" data-go="trade">← change the trade</button>
+      <div id="record-body"></div>
+    </section>
+
+    <!-- ============ 3. LIMITS ============ -->
+    <section id="view-limits" class="view hidden">
+      <h1>What this is not.</h1>
+
+      <div class="neg">
+        <div class="negitem"><h3>Not a recommendation</h3><p>Premortem never says to take, size or skip a trade. It has no view on what happens next.</p></div>
+        <div class="negitem"><h3>Not a forecast</h3><p>Nothing here is a probability of your outcome. It is a count of what already happened to this structure.</p></div>
+        <div class="negitem"><h3>Not execution</h3><p>No broker, no orders, no positions. Nothing you do here reaches a market.</p></div>
+        <div class="negitem"><h3>Not a prediction</h3><p>A past outcome is not a forecast. 155 expiries is a small sample of one regime, and the next one can look nothing like it.</p></div>
+      </div>
+
+      <h2>Where the numbers come from</h2>
+      <p>Every figure on the Record screen is computed, not written. The build downloads NSE F&amp;O bhavcopy files for each of the <b id="m-sessions">731</b> sessions from <b id="m-first">2024-01-01</b> to <b id="m-last">2026-12-18</b>, keeps the NIFTY index-option rows, and takes the Nifty 50 closing value from the NSE index file for the same session.</p>
+      <p>For each weekly expiry it finds the session <i>N</i> sessions before expiry, picks the strike nearest the ATM (plus the offset you chose), reads that contract's settlement price, and settles at the Nifty 50 close on expiry day. Points = premium received − intrinsic value at settlement − 1.3 points of charges.</p>
+      <p class="mono" id="m-method"></p>
+
+      <h2>What is modelled, and what is not</h2>
+      <ul class="limits">
+        <li><b>Modelled:</b> the structure you describe, entered at the settlement price of the entry session, held to cash settlement, one flat 1.3-point charge per expiry per lot.</li>
+        <li><b>Not modelled:</b> bid-ask spread beyond that charge, slippage on fills, brokerage, STT, exchange charges, GST, margin, early exit, partial fills, liquidity, the risk of the index moving between the entry snapshot and your actual fill.</li>
+        <li><b>Scope:</b> NIFTY weekly expiries only. Bank Nifty, stocks and monthlies are not in this build.</li>
+        <li><b>Sample:</b> <b id="m-exp">158</b> weekly expiries fall in the window; <b id="m-exp2">155</b> have a usable entry snapshot and both legs, and those are the ones counted.</li>
+      </ul>
+
+      <h2>Where nothing is computed, nothing is shown</h2>
+      <p>This build has 90 precomputed structures (3 entry points × 5 strike offsets × 6 leg combinations). If you describe something outside that set, the app says so and shows no number. There is no illustrative or placeholder statistic anywhere in this build.</p>
+
+      <h2>Rebuild it yourself</h2>
+      <p class="mono">python3 build/fetch.py &amp;&amp; python3 build/build.py</p>
+      <p>That re-downloads the NSE files and regenerates <span class="mono">app/data.json</span>. The repo ships the generated file so the app runs without the download.</p>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-go="trade" class="on">Trade</button>
+    <button data-go="record">Record</button>
+    <button data-go="limits">Limits</button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
